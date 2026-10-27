@@ -1,0 +1,16 @@
+type Query {
+    services: [Service!]!
+    serviceById(id: ID!): Service
+    servicesByProvider(providerId: ID!): [Service!]!
+}
+
+type Service {
+    id: ID!
+    title: String!
+    description: String!
+    price: Float!
+    category: String!
+    providerId: ID!
+    active: Boolean!
+    createdAt: String
+}
