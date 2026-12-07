@@ -1,7 +1,7 @@
 package com.servicehub.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.servicehub.exception.ErrorResponse;
+import org.springframework.http.ProblemDetail;
 import com.servicehub.security.JwtAuthenticationFilter;
 import com.servicehub.security.JwtProperties;
 import com.servicehub.security.JwtService;
@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -38,17 +39,17 @@ public class SecurityConfig {
     @Bean SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter, ObjectMapper mapper) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/v1/auth/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/graphiql/**").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/users").permitAll()
+                .requestMatchers("/api/v1/auth/**", "/api/v1/info", "/actuator/health", "/actuator/info", "/docs/**", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/graphiql/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/services/**").permitAll()
-                .anyRequest().authenticated())
+                .requestMatchers("/actuator/**").hasRole("ADMIN").anyRequest().authenticated())
+            .cors(c->c.configurationSource(request->{var x=new org.springframework.web.cors.CorsConfiguration();x.setAllowedOrigins(java.util.Arrays.asList(System.getenv().getOrDefault("CORS_ALLOWED_ORIGINS","http://localhost:5173").split(",")));x.setAllowedMethods(java.util.List.of("GET","POST","PUT","PATCH","DELETE","OPTIONS"));x.setAllowedHeaders(java.util.List.of("Authorization","Content-Type","X-Request-Id"));return x;}))
             .exceptionHandling(e -> e.authenticationEntryPoint((request, response, exception) -> writeError(response, mapper, 401, "Unauthorized", "Autenticação necessária", request.getRequestURI()))
                 .accessDeniedHandler((request, response, exception) -> writeError(response, mapper, 403, "Forbidden", "Acesso negado", request.getRequestURI())))
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
     private void writeError(HttpServletResponse response, ObjectMapper mapper, int status, String error, String message, String path) throws java.io.IOException {
-        response.setStatus(status); response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        mapper.writeValue(response.getOutputStream(), new ErrorResponse(LocalDateTime.now(), status, error, message, path, null));
+        response.setStatus(status); response.setContentType("application/problem+json");
+        ProblemDetail p=ProblemDetail.forStatusAndDetail(HttpStatus.valueOf(status),message);p.setType(java.net.URI.create("urn:servicehub:problem:"+(status==401?"unauthorized":"forbidden")));p.setInstance(java.net.URI.create(path));mapper.writeValue(response.getOutputStream(), p);
     }
 }

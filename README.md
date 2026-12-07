@@ -36,11 +36,10 @@ As entidades e as migrations das quatro tabelas estão prontas. `V5__Add_service
 Pré-requisito: Docker Desktop com Docker Compose. Copie o arquivo de exemplo, defina uma senha local e gere uma chave JWT Base64 com pelo menos 32 bytes (`openssl rand -base64 48`).
 
 ```bash
-Copy-Item .env.example .env
-docker compose up --build
+docker compose up -d --build
 ```
 
-O Compose sobe PostgreSQL e API, mantém os dados no volume `servicehub_data`, usa uma rede bridge dedicada e só inicia a API após o `pg_isready` do banco. Use `docker compose down` para parar preservando dados. `docker compose down -v` também remove os dados locais.
+O Compose sobe PostgreSQL e API, mantém os dados no volume `servicehub_data`, usa uma rede bridge dedicada e só inicia a API após o `pg_isready` do banco. Ele possui valores locais de desenvolvimento e sobe a partir de um clone limpo, sem exigir `.env`. Use `docker compose down` para parar preservando dados. `docker compose down -v` também remove os dados locais.
 
 ## Executar fora do Docker
 
@@ -54,7 +53,7 @@ O Flyway executa as migrations automaticamente ao iniciar. O Hibernate apenas va
 
 ## Swagger
 
-Com a aplicação ativa, abra [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html). O contrato JSON está em `/v3/api-docs`.
+Com a aplicação ativa via Docker, abra [http://localhost:8090/docs](http://localhost:8090/docs). O contrato JSON está em `/v3/api-docs`.
 
 O esquema `bearerAuth` está disponível no Swagger para informar o JWT.
 
@@ -118,6 +117,18 @@ POST /api/v1/services
 ```
 
 ## Testes
+
+## Bancada, CI e observabilidade
+
+Para a bancada oficial, informe `http://localhost:8090` como URL da API. `GET /api/v1/info` retorna `status: "OK"`; `GET /actuator/health` retorna `UP`. A API aceita a origem `http://localhost:5173` e todas as respostas carregam `X-Request-Id` para localizar uma chamada nos logs.
+
+O workflow em `.github/workflows/ci.yml` executa testes e o build Docker a cada push e pull request em `main`. O Actuator expõe health, info, metrics e Prometheus; health/info são públicos e as métricas exigem ADMIN.
+
+As decisões técnicas estão em `docs/adr/` e o guia de diagnóstico está em `docs/diagnostico.md`.
+
+### Política de depreciação
+
+A versão atual é `/api/v1`. Uma mudança incompatível deve criar `/api/v2`, anunciar a migração, manter as duas versões pelo prazo publicado e então emitir `Deprecation` e `Sunset` antes de remover a v1.
 
 ```bash
 mvn test

@@ -17,6 +17,7 @@ import java.util.List;
  public UserResponse findById(Long id){return response(entity(id));}
  public UserResponse findByIdForOwner(Long id, Long callerId){return response(owner(id, callerId));}
  public UserResponse create(UserRequest r){ String email=email(r.email()); if(repository.existsByEmail(email)) throw new ConflictException("E-mail já cadastrado"); UserEntity e=new UserEntity(); apply(e,r); return response(repository.save(e)); }
+ public UserResponse register(RegisterRequest r){ String email=email(r.email()); if(repository.existsByEmail(email)) throw new ConflictException("E-mail já cadastrado"); if(r.role()==com.servicehub.model.entity.Role.ADMIN) throw new AccessDeniedException("Cadastro de administrador não permitido"); UserEntity e=new UserEntity(); e.setFullName(r.fullName().trim());e.setEmail(email);e.setPasswordHash(passwordEncoder.encode(r.password()));e.setRole(r.role());e.setActive(true);return response(repository.save(e)); }
  public UserResponse replace(Long id,UserRequest r){UserEntity e=entity(id); checkEmail(e,r.email()); apply(e,r); return response(repository.save(e));}
  public UserResponse replaceForOwner(Long id,UserRequest r,Long callerId){UserEntity e=owner(id,callerId);checkEmail(e,r.email());apply(e,r);return response(repository.save(e));}
  public UserResponse patch(Long id,UserPatchRequest r){UserEntity e=entity(id); patch(e,r);return response(repository.save(e));}
@@ -29,5 +30,5 @@ import java.util.List;
  private void checkEmail(UserEntity e,String email){if(!e.getEmail().equalsIgnoreCase(email(email))&&repository.existsByEmail(email(email)))throw new ConflictException("E-mail já cadastrado");}
  private void apply(UserEntity e,UserRequest r){e.setFullName(r.fullName().trim());e.setEmail(email(r.email()));e.setPasswordHash(passwordEncoder.encode(r.password()));e.setPhone(blankToNull(r.phone()));e.setBio(blankToNull(r.bio()));e.setAvatarUrl(blankToNull(r.avatarUrl()));e.setActive(r.active()==null||r.active());}
  private String email(String value){return value.trim().toLowerCase();} private String blankToNull(String value){return value==null||value.isBlank()?null:value.trim();}
- private UserResponse response(UserEntity e){return new UserResponse(e.getId(),e.getFullName(),e.getEmail(),e.getPhone(),e.getBio(),e.getAvatarUrl(),e.isActive(),e.getCreatedAt(),e.getUpdatedAt());}
+ private UserResponse response(UserEntity e){return new UserResponse(e.getId(),e.getFullName(),e.getEmail(),e.getPhone(),e.getBio(),e.getAvatarUrl(),e.isActive(),e.getRole(),e.getCreatedAt(),e.getUpdatedAt());}
 }

@@ -3,3 +3,5 @@
 target/
 .presentation-build/
 .codex-finalizer/
+bancada-local/
+docker-build*.log
